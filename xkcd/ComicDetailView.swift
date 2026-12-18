@@ -66,7 +66,10 @@ struct ComicDetailView: View {
                                 tagAndIndex.tag.hasBeenRead = true
                             }
                     } else {
-                        Text("No image available for this comic")
+                        Text("No image available for comic \(number)")
+                            .onAppear {
+                                reloadComic()
+                            }
                     }
                 } else {
                     ProgressView()
@@ -128,7 +131,7 @@ struct ComicDetailView: View {
                 }
             }
         }
-        .navigationTitle(tagAndIndex.tag.name)
+        .navigationTitle("\(number). " + tagAndIndex.tag.name)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: number, initial: true) {
             reloadComic()
@@ -136,6 +139,9 @@ struct ComicDetailView: View {
     }
     
     private func reloadComic(depth: Int = 0, forceDownload: Bool = false) {
+        
+        let requestedTag = tag
+        let requestedNumber = requestedTag.number
         
         if depth >= maxReloadDepth {
             return
@@ -145,7 +151,7 @@ struct ComicDetailView: View {
         
         print("Reloading")
         
-        if !forceDownload, let existingComic = ComicManager.getComicDetail(forTag: tag) {
+        if !forceDownload, let existingComic = ComicManager.getComicDetail(forTag: requestedTag) {
             self.comicAndImage = (existingComic, UIImage(data: existingComic.imageData))
             
             if self.comicAndImage?.image == nil {
@@ -157,36 +163,25 @@ struct ComicDetailView: View {
         
         Task {
             print("Entering task")
-            await ComicManager.retrieve(number: tag.number) { downloadedComic in
-                print("Got \(String(describing: downloadedComic))")
-                guard let downloadedComic else {
-                    print("No image available for comic \(tag.number)")
-                    return
-                }
-                
-                Task {
-                    print("Started the whole assignment task")
-                    await ComicManager.model.addComic(comic: downloadedComic)
-                    print("Added the comic to the stored DB")
+            await ComicManager.retrieve(number: requestedTag.number) { result in
+                switch result {
+                case .failure:
+                    print("Failure downloading \(requestedNumber)")
+                case .failureDownloadingImage:
+                    print("Failure downloading image for \(requestedNumber)")
+                case .succes(let comicDetail):
                     
-                    // Only update the screen if the user has not already moved on.
-                    guard self.number == tag.number else {
+                    // Only update the screen if the user has not already moved on
+                    guard self.number == requestedNumber else {
                         return
                     }
                     
-                    let possibleComicDetail = ComicManager.getComicDetail(forTag: tag)
+                    let image = UIImage(data: comicDetail.imageData)
                     
-                    if let comicDetail = possibleComicDetail {
-                        let image = UIImage(data: comicDetail.imageData)
-
-                        self.comicAndImage = (comicDetail, image)
-                        
-                        if image == nil {
-                            reloadComic(depth: depth + 1, forceDownload: true)
-                        }
-                    } else {
-                        print("SOMETHING TERRIBLE HAPPENED")
-                        return
+                    self.comicAndImage = (comicDetail, image)
+                    
+                    if image == nil {
+                        reloadComic(depth: depth + 1, forceDownload: true)
                     }
                 }
             }

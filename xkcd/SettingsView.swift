@@ -9,6 +9,9 @@ import SwiftUI
 
 struct SettingsView: View {
     
+    @State private var downloadAllAlertIsPresented: Bool = false
+    @State private var resetSettingsAlertIsPresented: Bool = false
+    
     var body: some View {
         NavigationView {
             VStack {
@@ -18,20 +21,52 @@ struct SettingsView: View {
                     }
                 }
                 Button("Download All Comics") {
-                    print("Download Every Single Comic")
+                    downloadAllAlertIsPresented = true
                 }
                 .buttonStyle(.bordered)
-
+                .alert(isPresented: $downloadAllAlertIsPresented) {
+                    Alert(
+                        title: Text("Download Every Comic?"),
+                        message: Text("This will save every comic to your phone, which may take up a lot of storage."),
+                        primaryButton: .default(Text("Yes"), action: {
+                            
+                            
+                            
+                        }),
+                        secondaryButton: .cancel(Text("No"))
+                    )
+                }
+                
                 Button("Reset to Default Settings", role: .destructive) {
-                    withAnimation {
-                        Settings.writeDefaults(overwritingUserSettings: true)
-                    }
+                    resetSettingsAlertIsPresented = true
                 }
                 .buttonStyle(.bordered)
+                .alert(isPresented: $resetSettingsAlertIsPresented) {
+                    Alert(
+                        title: Text("Reset Settings?"),
+                        message: Text("Your settings configuration will be replaced with the default settings"),
+                        primaryButton: .destructive(Text("Yes"), action: {
+                            Settings.writeDefaults(overwritingUserSettings: true)
+                        }),
+                        secondaryButton: .cancel(Text("No"))
+                    )
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.large)
         }
+    }
+}
+
+struct DownloadingAllAlert: View {
+    
+    var body: some View {
+        
+        Text("Downloading every comic")
+            .font(.title)
+        
+        ProgressView()
+        
     }
 }
 

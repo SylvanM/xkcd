@@ -19,6 +19,17 @@ class ComicManager {
         case malformedResponse(String)
     }
     
+    enum ComicDetailFetchResult {
+        case succes(ComicDetail)
+        case failureDownloadingImage
+        case failure
+    }
+    
+    enum ComicImageFetchResult {
+        case success(Data)
+        case failure
+    }
+    
     // MARK: Properties
     
     static let shared = ComicManager()
@@ -177,69 +188,108 @@ class ComicManager {
 
     }
     
-    class func retrieve(number: Int, completion: @escaping (ComicDetail?) -> ()) async {
+    private class func downloadImage(_ imagePath: String, highRes: Bool = true, completion: @escaping (ComicImageFetchResult) -> ()) -> URLSessionDataTask {
+        
+        // The images that come from the default path are pretty low-res, and not nice to look at.
+        // However, xkcd stores higher-res versions for normal website viewing, with a '_2x'
+        // appended after the image name. That's what we want!
+        var imagePath2x = imagePath
+        imagePath2x = imagePath2x.replacingOccurrences(of: ".png", with: "_2x.png")
+        
+        let pathToUse = highRes ? imagePath2x : imagePath
+        
+        let imageURL = URL(string: pathToUse)!
+        
+        return URLSession.shared.dataTask(with: imageURL) { data, response, error in
+            if let response = response as? HTTPURLResponse, response.statusCode == 404 {
+                // the high-res version doesn't exist, so try again without that!
+                let task = downloadImage(imagePath, highRes: false, completion: completion)
+                task.resume()
+            } else if let imageData = data, imageData.count > 1000 {
+                completion(.success(imageData))
+            } else {
+                print("Full IMAGE response:")
+                print("Data: \(data)")
+                print("Response: \(response)")
+                print("Error: \(error)")
+                completion(.failure)
+            }
+        }
+    }
+    
+    class func retrieve(number: Int, shouldDownload: Bool, completion: @escaping (ComicDetailFetchResult) -> (), highRes: Bool = true) async {
         let url = xkcdURL.appendingPathComponent(String(number)).appendingPathComponent(requestSuffix)
         
         let task = URLSession.shared.dataTask(with: url) { data, response, error in
+            
             if let data = data {
                 do {
                     let comicInfo = try JSONSerialization.jsonObject(with: data) as! [String : Any]
                     
                     if let imagePath = comicInfo["img"] as? String {
                         
-                        // The images that come from the default path are pretty low-res, and not nice to look at.
-                        // However, xkcd stores higher-res versions for normal website viewing, with a '_2x'
-                        // appended after the image name. That's what we want!
-                        var imagePath2x = imagePath
-                        imagePath2x = imagePath2x.replacingOccurrences(of: ".png", with: "_2x.png")
-                        
-                        let imageURL = URL(string: imagePath2x)!
-                        
-                        let imageTask = URLSession.shared.dataTask(with: imageURL) { imageData, _, _ in
-                            if let imageData = imageData {
+                        let imageDownloadTask = downloadImage(imagePath, highRes: highRes) { result in
+                            switch result {
+                            case .success(let data):
                                 
                                 let comic = ComicDetail(
                                     number: comicInfo["num"] as! Int,
                                     name: comicInfo["title"] as! String,
                                     altText: comicInfo["alt"] as! String,
-                                    imageData: imageData
+                                    imageData: data
                                 )
                                 
-                                completion(comic)
+                                if shouldDownload {
+                                    Task {
+                                        await ComicManager.model.addComic(comic: comic)
+                                    }
+                                }
+                                
+                                completion(.succes(comic))
+                            case .failure:
+                                print("Unable to download image for comic \(number)")
+                                completion(.failure)
                             }
                         }
                         
-                        imageTask.resume()
-                    } else {
+                        imageDownloadTask.resume()
                         
+                    } else {
                         // no image for this comic! Maybe it's one of those special ones,
                         // in which case we only store the tag.
-                        
-                        completion(nil)
-                        
+                        completion(.failure)
                     }
-                    
-                    
                 } catch {
                     print("Some error happened \(error)")
+                    completion(.failure)
                 }
             } else {
                 print("Something terrible happened.")
+                completion(.failure)
             }
         }
+        
         task.resume()
     }
     
     class func downloadAllComics(estimatedTotalAmount: @escaping (Int) -> (), progressUpdated: @escaping (Int, Int) -> (), completion: @escaping () -> (), errorCompletion: @escaping () -> ()) async {
         
-//        await refresh {  in
-//            <#code#>
-//        } completion: {
-//            <#code#>
-//        } errorCompletion: {
-//            <#code#>
-//        }
-
+        await refresh {
+            // great? Now all the tags are downloaded, and we can begin the epic process
+            // of downloading EVERYTHING
+            
+            let allTags = ComicManager.shared.backgroundModelActor!.getAllTags()
+            let tagCount = allTags.count
+            estimatedTotalAmount(tagCount)
+            
+            for tag in allTags {
+                Task {
+                    retrieve(number: tag.number, shouldDownload: true) { result in
+                        progressUpdated
+                    }
+                }
+            }
+        }
     }
     
     // MARK: Local Pass-through Methods

@@ -80,7 +80,7 @@ private struct ZoomableComicImageRepresentable: UIViewRepresentable {
             scrollView.backgroundColor = .clear
 
             scrollView.minimumZoomScale = 1.0
-            scrollView.maximumZoomScale = 6.0
+            scrollView.maximumZoomScale = 20.0
             scrollView.zoomScale = 1.0
 
             imageView.contentMode = .scaleAspectFit
@@ -117,7 +117,7 @@ private struct ZoomableComicImageRepresentable: UIViewRepresentable {
                 // Reset before laying out the new comic.
                 scrollView.zoomScale = 1.0
                 scrollView.minimumZoomScale = 1.0
-                scrollView.maximumZoomScale = 6.0
+                scrollView.maximumZoomScale = 20.0
                 scrollView.contentOffset = .zero
             }
 
@@ -195,7 +195,7 @@ private struct ZoomableComicImageRepresentable: UIViewRepresentable {
             )
 
             scrollView.minimumZoomScale = minScale
-            scrollView.maximumZoomScale = 6.0
+            scrollView.maximumZoomScale = 20.0
         }
 
         private func centerContent(in scrollView: UIScrollView) {
