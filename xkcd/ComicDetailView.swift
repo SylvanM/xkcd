@@ -130,6 +130,12 @@ struct ComicDetailView: View {
                     Image(systemName: "questionmark.circle")
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(
+                    item: URL(string: "https://xkcd.com/\(number)")!,
+                    subject: Text("Check this shit out"),
+                )
+            }
         }
         .navigationTitle("\(number). " + tagAndIndex.tag.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -163,7 +169,7 @@ struct ComicDetailView: View {
         
         Task {
             print("Entering task")
-            await ComicManager.retrieve(number: requestedTag.number) { result in
+            await ComicManager.retrieve(number: requestedTag.number, shouldDownload: true) { result in
                 switch result {
                 case .failure:
                     print("Failure downloading \(requestedNumber)")

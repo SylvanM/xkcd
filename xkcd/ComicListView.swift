@@ -19,7 +19,7 @@ struct ComicListView: View {
     var body: some View {
         NavigationSplitView {
             ScrollViewReader { proxy in
-                List(allComicTags) { comicTag in
+                List(allComicTags, id: \.number) { comicTag in
                     NavigationLink(value: comicTag) { // What does value: comicTag do?
                         HStack {
                             if !comicTag.hasBeenRead {
@@ -40,7 +40,6 @@ struct ComicListView: View {
                             }
                         }
                     }
-                    .id(comicTag.number)
                 }
                 .refreshable {
                     self.isRefreshing = true

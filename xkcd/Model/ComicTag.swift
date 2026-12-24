@@ -81,7 +81,7 @@ final class ComicTag: Comparable, Codable, CustomDebugStringConvertible, Identif
     }
     
     static func == (lhs: ComicTag, rhs: ComicTag) -> Bool {
-        lhs.number < rhs.number
+        lhs.number == rhs.number
     }
     
 }

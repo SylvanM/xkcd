@@ -78,23 +78,19 @@ class ComicManager {
                 
                 print("Downloading \(numbers)")
                 
-                let group = DispatchGroup()
-                
-                let tasks = numbers.map { number in
-                    ComicManager.downloadTagTask(number: number) {
-                        addOne?()
-                        group.leave()
+                Task {
+                    await withTaskGroup { group in
+                        for number in numbers {
+                            group.addTask {
+                                await ComicManager.downloadTagTask(number: number) {
+                                    addOne?()
+                                }
+                            }
+                        }
+                        
+                        print("Queue is done")
+                        completion?()
                     }
-                }
-                
-                for task in tasks {
-                    group.enter()
-                    task.resume()
-                }
-                
-                group.notify(queue: .main) {
-                    print("Queue is done")
-                    completion?()
                 }
                 
             case .unableToFetch:
@@ -274,7 +270,7 @@ class ComicManager {
     
     class func downloadAllComics(estimatedTotalAmount: @escaping (Int) -> (), progressUpdated: @escaping (Int, Int) -> (), completion: @escaping () -> (), errorCompletion: @escaping () -> ()) async {
         
-        await refresh {
+        await refresh(errorCompletion:  {
             // great? Now all the tags are downloaded, and we can begin the epic process
             // of downloading EVERYTHING
             
@@ -284,12 +280,13 @@ class ComicManager {
             
             for tag in allTags {
                 Task {
-                    retrieve(number: tag.number, shouldDownload: true) { result in
-                        progressUpdated
+                    await retrieve(number: tag.number, shouldDownload: true) { result in
+                        progressUpdated(1, 2)
+#warning("actually do this")
                     }
                 }
             }
-        }
+        })
     }
     
     // MARK: Local Pass-through Methods
