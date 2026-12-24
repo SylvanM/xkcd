@@ -133,7 +133,7 @@ struct ComicDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(
                     item: URL(string: "https://xkcd.com/\(number)")!,
-                    subject: Text("Check this shit out"),
+                    message: Text("Check this shit out"),
                 )
             }
         }
